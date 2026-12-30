@@ -1076,6 +1076,21 @@ summary:hover {
     font-size: 14px;
   }
 }
+#customColors { margin-top: 21px; }
+#decoration .row { margin-top: 16px; }
+#extra .row { margin: 14px 0; }
+#pillStatus { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+#pillStatus button { padding:0; color:var(--lime); font-size:13px; height:28px; }
+#pillStatus button:disabled { color:var(--muted); }
+#design .theme { margin-top:0; }
+#themeInfo { margin-top:14px; }
+#stats .rank-row { margin-top:14px; }
+#stats .rank-row span { float:right; color:var(--muted); font-size:12px; }
+@media (max-width:360px) {
+  #customColors .row { gap:4px; }
+  #customColors .color { width:133px; padding-right:6px; }
+  #customColors .row label { font-size:13px; }
+}
 </style>
   </head>
   <body>
@@ -1212,17 +1227,30 @@ summary:hover {
             </section>
             <section>
               <h2>Colors</h2>
-              <div id="colors"></div>
-              <details>
-                <summary>
-                  More colors<span class="scope">Editor only</span>
-                </summary>
-                <p class="scope-note">
-                  These colors appear in your preview and PNG. The bot accepts
-                  only the four colors above.
-                </p>
-                <div id="extra"></div>
-              </details>
+              <label class="theme">Card theme
+                <select data-key="theme">
+                  <option value="custom">Custom Colors</option>
+                  <option value="auto">Auto</option>
+                  <option value="deep_purple">Deep Purple</option>
+                  <option value="midnight">Midnight</option>
+                  <option value="sakura">Sakura</option>
+                  <option value="paper">Paper</option>
+                </select>
+              </label>
+              <p id="themeInfo" class="scope-note" hidden></p>
+              <div id="customColors">
+                <div id="colors"></div>
+                <details>
+                  <summary>More colors<span class="scope">Panel &amp; track</span></summary>
+                  <div id="extra"></div>
+                  <div class="scope-note" id="pillStatus">
+                    <span id="pillMode"></span>
+                    <button id="linkPill" type="button">Use XP bar</button>
+                  </div>
+                  <p class="scope-note" id="pillHelp"></p>
+                </details>
+                <p class="scope-note">In <strong>/rankcard set</strong>, choose Custom Colors and paste the codes into the matching fields. Find the extra fields under <strong>Edit Panel &amp; Track Colors</strong>.</p>
+              </div>
             </section>
           </div>
           <div id="profile" hidden>
@@ -1265,9 +1293,12 @@ summary:hover {
                   maxlength="30"
                   placeholder="Leave blank to hide"
               /></label>
+              <label class="max-level"><input type="checkbox" data-key="showBirthday"><span data-i="check"></span>Show birthday</label>
             </section>
-            <section>
+            <section id="decoration">
               <h2>Avatar decoration</h2>
+              <label class="max-level"><input type="checkbox" data-key="showDeco"><span data-i="check"></span>Show avatar decoration</label>
+              <p class="scope-note">Animated frames use the first frame only.</p>
               <div class="row">
                 <button class="outline" data-upload="deco" data-i="image-plus">
                   Upload frame</button
@@ -1283,6 +1314,7 @@ summary:hover {
           <div id="stats" hidden>
             <section>
               <h2>Statistics</h2>
+              <p class="scope-note" id="rankInfo"></p>
               <label
                 >Card layout<select data-key="layout">
                   <option value="both">Chat and voice</option>
@@ -1311,7 +1343,7 @@ summary:hover {
     <input
       type="file"
       id="file"
-      accept="image/png,image/jpeg,image/webp,image/avif"
+      accept="image/png,image/apng,image/jpeg,image/webp,image/avif,image/gif"
       hidden
     />
     <div id="picker" popover>
@@ -1591,11 +1623,11 @@ summary:hover {
 var $ = (s) => document.getElementById(s);
 var canvas = $("card");
 var ctx = canvas.getContext("2d");
-function layer(w, h) {
+function layer(w, h, options) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  return c.getContext("2d");
+  return c.getContext("2d", options);
 }
 var bg = layer(1340, 960);
 var pic = layer(1340, 960);
@@ -1744,10 +1776,130 @@ shape.arcTo(1370, 1072, 30, 1072, 65);
 shape.arcTo(30, 1072, 30, 112, 65);
 shape.arcTo(30, 112, 1370, 112, 65);
 shape.closePath();
+// The bot uses HLS to generate the bottom gradient and the Auto theme.
+const presets = {
+  deep_purple: ["#351747","#19082E","#D5A5FA","#BF8AF5","#9AF4BC","#DD9BFF"],
+  midnight:    ["#1D2747","#0C1124","#B8C7FF","#9EB4FF","#9AF4BC","#A6BCFF"],
+  sakura:      ["#451C35","#1E0918","#F9B8DC","#F6A5D4","#9AF4BC","#FFAEE0"],
+  paper:       ["#EEF1F8","#CFD7EB","#4B5575","#7C6CF0","#2EB872","#6D78A6"]
+};
+function brightness(hex) {
+  const [r,g,b] = components(hex);
+  return .299*r + .587*g + .114*b;
+}
+function hls(r, g, b) {
+  const max = Math.max(r,g,b), min = Math.min(r,g,b), diff = max-min;
+  const light = (max+min)/2;
+  if (!diff) return [0,light,0];
+  const hue = max===r ? (g-b)/diff : max===g ? 2+(b-r)/diff : 4+(r-g)/diff;
+  return [((hue+6)%6)/6, light, diff/(1-Math.abs(2*light-1))];
+}
+function hlsHex(h, l, s, roundValue = Math.floor) {
+  const a = s*Math.min(l,1-l);
+  return "#" + [0,8,4].map(n => {
+    const k = (n+h*12)%12;
+    return byte(roundValue(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))));
+  }).join("");
+}
+const sampleBuffer = layer(64,64,{willReadFrequently:true});
+function dominant(image) {
+  if (!image) return null;
+  sampleBuffer.clearRect(0,0,64,64);
+  sampleBuffer.imageSmoothingQuality = "high";
+  sampleBuffer.drawImage(image,0,0,64,64);
+  const data = sampleBuffer.getImageData(0,0,64,64).data;
+  const buckets = new Map();
+  for (let i=0; i<data.length; i+=4) {
+    if (data[i+3]<128) continue;
+    const key = ((data[i]>>4)<<8) | ((data[i+1]>>4)<<4) | (data[i+2]>>4);
+    if (!buckets.has(key)) buckets.set(key,[0,0,0,0]);
+    const bucket = buckets.get(key);
+    for (let j=0; j<3; j++) bucket[j]+=data[i+j];
+    bucket[3]++;
+  }
+  let best, fallback, count=0, score=-1;
+  for (const [r,g,b,n] of buckets.values()) {
+    const color = hls(r/n/255,g/n/255,b/n/255);
+    const [,l,s] = color, weight = n*(.45+1.35*s);
+    if (n>count) {count=n; fallback=color;}
+    if (l>=.08 && l<=.9 && weight>score) {score=weight; best=color;}
+  }
+  if (!fallback) return null;
+  const [h,l,s] = best || fallback;
+  return hlsHex(h,clamp2(l*.65+.07,.16,.24),clamp2(s>.12?s:.42,.38,.68),Math.round);
+}
+function deriveColors(top) {
+  const [h,l,s] = hls(...components(top).slice(0,3).map(v=>v/255));
+  if (brightness(top)>158.1) {
+    const secondary = hlsHex(h,.34,clamp2(s,.28,.55));
+    return [top,hlsHex(h,Math.max(.72,l-.14),Math.min(.45,s+.08)),secondary,
+      hlsHex(h,.52,clamp2(s+.2,.45,.75)),"#2EB872",secondary];
+  }
+  return [top,hlsHex(h,Math.max(.04,l-.10),Math.min(.85,s+.12)),
+    hlsHex(h,clamp2(l+.56,.76,.84),clamp2(s+.18,.45,.88)),
+    hlsHex(h,clamp2(l+.52,.72,.78),clamp2(s+.16,.52,.86)),
+    "#9AF4BC",hlsHex(h,.80,clamp2(s+.20,.55,.95))];
+}
+function palette(s) {
+  const custom = s.theme==="custom";
+  const base = custom ? s.accent : s.theme==="auto" ?
+    (s.bg && dominant(pic.canvas)) || (s.av && dominant($("portrait"))) : null;
+  const [top,bottom,secondary,chat,voice,border] = base ? deriveColors(base) : presets[s.theme] || presets.deep_purple;
+  const light = !s.bg && components(top)[3]>=128 && brightness(top)>158.1;
+  const primary = light ? "#181C2C" : "#FFFFFF";
+  const readable = hex => !light && brightness(hex)<=158.1 ? "#E2E8F0" : hex;
+  return {
+    top,bottom,primary,light,custom,chat,voice,
+    secondary:custom?s.text:readable(secondary),
+    heading:custom?s.text:primary,
+    numbers:custom?s.numbers:primary,
+    track:custom?s.track:light?"#0F172A22":"#FFFFFF29",
+    border:custom?s.border:readable(border)+(light?"4B":"5A"),
+    separator:light?"#0F172A2A":"#FFFFFF33"
+  };
+}
+function surfaceGradient(p, overlay) {
+  const [r,g,b,a] = components(p.top), end = components(p.bottom);
+  const stops = overlay ? [[0,0],[.15,.05],[.25,.2],[.35,.45],[.45,.7],[.55,.95],[.60,1],[1,1]] : [[0,1],[1,1]];
+  return linear(bg,0,0,0,960,stops.map(([t,opacity])=>{
+    const mix = overlay ? clamp((t-.35)/.65) : t;
+    return [t,"#"+[r,g,b].map((v,i)=>byte(v+(end[i]-v)*mix)).join("")+byte(a*opacity)];
+  }));
+}
+// Reuse matte grain to keep the preview stable while adjusting the controls.
+const grain = layer(256,256);
+const noise = grain.createImageData(256,256);
+for (let i=0;i<noise.data.length;i+=4) {
+  const value = 128 + 48*(Math.random()+Math.random()+Math.random()-1.5);
+  noise.data[i]=noise.data[i+1]=noise.data[i+2]=value;
+  noise.data[i+3]=10;
+}
+grain.putImageData(noise,0,0);
+const grainPattern = bg.createPattern(grain.canvas,"repeat");
+const scrim = layer(335,240);
+function finishSurface(p, overlay) {
+  bg.save();
+  if (overlay && components(p.top)[3]) {
+    scrim.clearRect(0,0,335,240);
+    scrim.save();
+    scrim.filter="blur(15px)";
+    scrim.fillStyle=p.bottom+byte(105*components(p.top)[3]/255);
+    scrim.beginPath();
+    scrim.ellipse(167.5,92.5,105,40,0,0,Math.PI*2);
+    scrim.fill();
+    scrim.restore();
+    bg.drawImage(scrim.canvas,0,0,1340,960);
+  }
+  bg.globalCompositeOperation="source-atop";
+  bg.fillStyle=grainPattern;
+  bg.fillRect(0,0,1340,960);
+  bg.restore();
+}
+
 var paths = {
-  chat: "M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4.4-1L3 21l1.4-4.8A9 9 0 1 1 21 11.5Z",
-  voice: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3",
-  cake: "M3 12q0-2 2-2h14q2 0 2 2v9H3ZM2 21h20M6 10V7M12 10V7M18 10V7M6 4V3M12 4V3M18 4V3M3 15q2 3 4.5 0t4.5 0t4.5 0t4.5 0"
+  chat: "M8 4H16Q21 4 21 9V13Q21 17.5 16 17.5H10L5.7 21L7 17.5Q3 17 3 13V9Q3 4 8 4ZM8 10.8h.2M12 10.8h.2M16 10.8h.2",
+  voice: "M9 6a3 3 0 0 1 6 0v4.5a3 3 0 0 1-6 0ZM5.5 11a6.5 6 0 0 0 13 0M12 17v4M7.5 21h9",
+  cake: "M4 14q0-2 2-2h12q2 0 2 2v5q0 2-2 2H6q-2 0-2-2ZM4 15.5l3 1.3 5-2.2 5 2.2 3-1.3M8 12V7M12 12V7M16 12V7M8 4V3M12 4V3M16 4V3"
 };
 function icon(k, x, y, size, color) {
   ctx.save();
@@ -1759,70 +1911,108 @@ function icon(k, x, y, size, color) {
   ctx.stroke(new Path2D(paths[k]));
   ctx.restore();
 }
-function text(str, x, y, size, weight, color, align = "center", max = 1220) {
-  ctx.font = weight + " " + size + "px Outfit, sans-serif";
+function font(size,weight) {
+  ctx.font = weight + " " + size + "px Poppins, 'Nunito Sans', Geist, Inter, Outfit, sans-serif";
+}
+function text(str, x, y, size, weight, color, align = "center", max = 1220, reference = str) {
+  font(size,weight);
   ctx.textAlign = align;
   ctx.fillStyle = color;
-  ctx.textBaseline = "middle";
-  ctx.fillText(str, x, y, max);
+  ctx.textBaseline = "alphabetic";
+  const m = ctx.measureText(reference);
+  ctx.fillText(str,x,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,max);
 }
-function round(x, y, w, h, r, fill, border) {
+function profileText(str,y,size,min,color,weight) {
+  let title = str.normalize("NFKC");
+  font(size,weight);
+  while (size>min && ctx.measureText(title).width>1220) {
+    size-=2;
+    font(size,weight);
+  }
+  if (ctx.measureText(title).width>1220) {
+    const letters = Array.from(title);
+    do { letters.pop(); title=letters.join("")+"..."; }
+    while (letters.length && ctx.measureText(title).width>1220);
+  }
+  text(title,700,y,size,weight,color,"center",1220,"Ag");
+}
+function round(x,y,w,h,r,fill,border) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = fill;
+  ctx.roundRect(x,y,w,h,r);
+  ctx.fillStyle=fill;
   ctx.fill();
   if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(x+1,y+1,w-2,h-2,r-1);
+    ctx.strokeStyle=border;
+    ctx.lineWidth=2;
     ctx.stroke();
   }
 }
-var fmt = (n) => Number(n).toLocaleString("en-US");
-function panel(s, k, x, w) {
-  const v = k === "voice", t = k === "total", title = t ? "Overall" : v ? "Voice" : "Chat";
-  const level = s[k + "Level"], xp = s[k + "Xp"], target = s[k + "Next"], full = s[k + "Max"];
+const fmt = n => Number(n).toLocaleString("en-US");
+const podium = [
+  ["#6068789B","#E4E8F0"],
+  ["#E8B84E","#211A0A"],
+  ["#BEC8D6","#191D24"],
+  ["#D88B56","#28160E"]
+];
+function linkedPill(bar) { return bar.slice(0,7)+"9B"; }
+function pillInk(fill) { return brightness(fill)>=170?"#141820":"#FFFFFF"; }
+function rankPill(rank,left,right,fill) {
+  const label = rank>0 ? "#"+fmt(rank) : "Unranked";
+  const [color,ink] = podium[rank || 0] || [fill,pillInk(fill)];
+  const gap = right-left<72 ? 8 : 14;
+  const available = right-left-2*gap;
+  if (available<=12) return;
+  let size=22, width, height;
+  fitPill: for (;size>=13;size--) {
+    font(size,600);
+    const measured = ctx.measureText(label).width;
+    height = Math.max(24,Math.round(1.55*size));
+    for (const padding of [12,10,8,6]) {
+      width=Math.max(height,Math.round(measured+2*padding));
+      if (width<=available) break fitPill;
+    }
+  }
+  width=Math.min(width,available);
+  round(left+gap,56-height/2,width,height,height/2,color);
+  text(label,left+gap+width/2,56,Math.max(13,size),600,ink,"center",width-12);
+}
+function panel(s,p,k,x,w) {
+  const v = k==="voice", t = k==="total";
+  const title = (t?"Overall":v?"Voice":"Chat")+" Level";
+  const level = fmt(s[k+"Level"]), full = s[k+"Max"];
+  const xp = s[k+"Xp"], target = s[k+"Next"];
+  const accent = v?p.voice:p.chat, bar = p.custom?s.bar:accent;
   ctx.save();
-  ctx.translate(x, 695);
-  const shade = s.panel.slice(0, 7) + Math.round(parseInt(s.panel.slice(7) || "ff", 16) * 0.26).toString(16).padStart(2, "0");
-  round(
-    0,
-    0,
-    w,
-    305,
-    32,
-    linear(ctx, 0, 0, 0, 305, [
-      [0, s.panel],
-      [1, shade]
-    ]),
-    s.border
-  );
-  const l = 40, r = w - 40;
-  icon(v ? "voice" : "chat", l, 56, 38, s.icon);
-  text(title + " Level", l + 54, 56, 32, 610, s.text, "left");
-  text(fmt(level), r, 56, 38, 630, s.numbers, "right");
-  ctx.fillStyle = s.border;
-  ctx.globalAlpha = 0.67;
-  for (const y of [92, 162]) ctx.fillRect(l, y, w - 80, 1.6);
-  const label = t ? "Messages & Voice" : v ? "Time Spent in Voice" : "Messages Sent";
-  const val = t ? fmt(s.messages) + "  \u2022  " + s.time : v ? s.time : fmt(s.messages);
-  ctx.globalAlpha = 0.91;
-  text(label, l, 128, 26, 490, s.text, "left");
-  text("Experience", l, 198, 26, 490, s.text, "left");
-  ctx.globalAlpha = 1;
-  text(val, r, 128, 26, 560, s.numbers, "right", w - 321);
-  text(
-    full ? "MAX LEVEL" : fmt(xp) + " / " + fmt(target) + " XP",
-    r,
-    198,
-    26,
-    560,
-    s.numbers,
-    "right",
-    w - 247
-  );
-  round(l, 236, w - 80, 30, 15, s.track);
-  const frac = full ? 1 : Math.min(1, xp / Math.max(1, target));
-  if (frac > 0) round(l, 236, (w - 80) * frac, 30, 15, s.bar);
+  ctx.translate(x,695);
+  const fill = p.custom?s.panel:linear(ctx,0,0,0,305,p.light?
+    [[0,"#FFFFFFAA"],[1,"#FFFFFF8C"]]:
+    [[0,"#FFFFFF10"],[.5,"#FFFFFF00"],[.5001,"#00000000"],[1,"#0000001C"]]);
+  round(0,0,w,305,32,fill,p.border);
+  const l=40,r=w-40,headX=l+48;
+  icon(v?"voice":"chat",l,56,34,p.custom?s.icon:accent);
+  text(title,headX,56,30,700,p.heading,"left");
+  const headingEnd = headX+ctx.measureText(title).width;
+  text(level,r,56,36,700,p.numbers,"right");
+  if (!t) rankPill(s[k+"Rank"],headingEnd,r-ctx.measureText(level).width,
+    p.custom && s.pill ? s.pill : linkedPill(bar));
+  ctx.fillStyle=p.separator;
+  for (const y of [92,162]) ctx.fillRect(l,y,w-80,1.25);
+  const label = t?"Messages & Voice":v?"Time Spent in Voice":"Messages Sent";
+  const val = t?fmt(s.messages)+"  •  "+s.time:v?s.time:fmt(s.messages);
+  function row(name,value,y) {
+    ctx.globalAlpha=240/255;
+    text(name,l,y,26,600,p.secondary,"left");
+    ctx.globalAlpha=1;
+    const space=r-l-18-ctx.measureText(name).width;
+    text(value,r,y,26,600,p.numbers,"right",space);
+  }
+  row(label,val,128);
+  row("Experience",full?"MAX LEVEL":fmt(xp)+" / "+fmt(target)+" XP",198);
+  round(l,236,w-80,30,15,p.track);
+  const width = Math.round(2*(w-80)*(full?1:clamp(xp/Math.max(1,target))))/2;
+  if (width>0) round(l,236,Math.max(30,width),30,15,bar);
   ctx.restore();
 }
 function render(s) {
@@ -1833,46 +2023,6 @@ function render(s) {
   const thumb = $("thumb").getContext("2d");
   thumb.clearRect(0, 0, 670, 240);
   thumb.drawImage(pic.canvas, 0, 0, 1340, 480, 0, 0, 670, 240);
-  if (s.mode === "fade" || !s.bg) {
-    bg.save();
-    if (s.bg) {
-      bg.drawImage(pic.canvas, 0, 0);
-      bg.globalCompositeOperation = "destination-in";
-      bg.drawImage(mask.canvas, 0, 0, 1340, 960);
-    }
-    bg.globalCompositeOperation = "destination-over";
-    bg.fillStyle = s.accent;
-    bg.fillRect(0, 0, 1340, 960);
-    bg.restore();
-  } else {
-    bg.drawImage(pic.canvas, 0, 0);
-    const stops = [
-      [0, 0],
-      [0.15, 0.05],
-      [0.25, 0.2],
-      [0.35, 0.45],
-      [0.45, 0.7],
-      [0.55, 0.95],
-      [0.6, 1],
-      [1, 1]
-    ];
-    bg.fillStyle = linear(
-      bg,
-      0,
-      0,
-      0,
-      960,
-      stops.map(([p, v]) => [
-        p,
-        s.accent.slice(0, 7) + Math.round(v * parseInt(s.accent.slice(7) || "ff", 16)).toString(16).padStart(2, "0")
-      ])
-    );
-    bg.fillRect(0, 0, 1340, 960);
-  }
-  ctx.save();
-  ctx.clip(shape);
-  ctx.drawImage(bg.canvas, 30, 112);
-  ctx.restore();
   const av = $("portrait").getContext("2d");
   av.clearRect(0, 0, 250, 250);
   if (s.av) fit(av, s.av, ...box("av"), s.avPos);
@@ -1885,29 +2035,45 @@ function render(s) {
     av.font = "600 108px Outfit";
     av.fillText(Array.from(s.name)[0]?.toUpperCase() || "?", 125, 125);
   }
+  const p = palette(s);
+  const overlay = !!s.bg && s.mode === "overlay";
+  bg.save();
+  if (s.bg) {
+    bg.drawImage(pic.canvas,0,0);
+    if (!overlay) {
+      bg.globalCompositeOperation="destination-in";
+      bg.drawImage(mask.canvas,0,0,1340,960);
+      bg.globalCompositeOperation="destination-over";
+    }
+  }
+  bg.fillStyle=surfaceGradient(p,overlay);
+  bg.fillRect(0,0,1340,960);
+  bg.restore();
+  finishSurface(p,overlay);
+  ctx.save();
+  ctx.clip(shape);
+  ctx.drawImage(bg.canvas,30,112);
+  ctx.restore();
   ctx.save();
   ctx.beginPath();
   ctx.arc(700, 160, 125, 0, Math.PI * 2);
   ctx.clip();
   ctx.drawImage(av.canvas, 575, 35);
   ctx.restore();
-  if (s.deco) ctx.drawImage(s.deco, 550, 10, 300, 300);
-  const b = s.birthday.trim();
-  text(s.name, 700, b ? 430 : 458, 62, 700, s.text);
-  ctx.globalAlpha = 0.84;
-  if (s.handle)
-    text("@" + s.handle.replace(/^@/, ""), 700, b ? 505 : 533, 32, 500, s.text);
+  if (s.deco && s.showDeco) ctx.drawImage(s.deco,550,10,300,300);
+  const b = s.showBirthday && s.birthday.trim();
+  profileText(s.name,b?430:458,60,36,p.primary,700);
+  if (s.handle) profileText("@"+s.handle.replace(/^@/,""),b?505:533,32,22,p.secondary,600);
   if (b) {
-    const label = "Birthday  \u2022  " + b;
-    ctx.font = "500 28px Outfit";
-    icon("cake", 700 - ctx.measureText(label).width / 2 - 21, 575, 30, s.icon);
-    text(label, 721, 575, 28, 500, s.text);
+    const label = "Birthday  •  "+b;
+    font(28,600);
+    icon("cake",700-ctx.measureText(label).width/2-21,575,30,p.custom?s.icon:p.secondary);
+    text(label,721,575,28,600,p.secondary);
   }
-  ctx.globalAlpha = 1;
-  if (s.layout === "both") {
-    panel(s, "chat", 77, 605);
-    panel(s, "voice", 718, 605);
-  } else panel(s, s.layout, 77, 1246);
+  if (s.layout==="both") {
+    panel(s,p,"chat",77,605);
+    panel(s,p,"voice",718,605);
+  } else panel(s,p,s.layout,77,1246);
 }
 
 // dist/picker.js
@@ -1975,16 +2141,20 @@ function picker({ get, update: update2, commit: commit2, defaults: defaults2, sa
     document.querySelector(".sample b").style.background = val;
     for (const b of pop.querySelectorAll(".swatches button"))
       b.classList.toggle("chosen", b.title === val);
-    const base = over(get().accent, "#101115");
-    const fg = key === "accent" ? over(get().text, over(val, "#101115")) : over(val, base);
-    const back = key === "accent" ? over(val, "#101115") : base;
+    const colors = get();
+    const base = over(colors.accent, "#101115");
+    const [top,bottom] = deriveColors(colors.accent);
+    const panelBase = over(colors.panel, over(bottom + top.slice(7),"#101115"));
+    const fg = key === "pill" ? pillInk(val) : key === "accent" ?
+      over(colors.text,over(val,"#101115")) : over(val,base);
+    const back = key === "pill" ? over(val,panelBase) : key === "accent" ? over(val,"#101115") : base;
     const A = lum(fg) + 0.05, B = lum(back) + 0.05, ratio = Math.max(A / B, B / A);
-    $2("aa").style.background = key === "accent" ? back : fg;
-    $2("aa").style.color = key === "accent" ? fg : back;
+    $2("aa").style.background = key === "accent" || key === "pill" ? back : fg;
+    $2("aa").style.color = key === "accent" || key === "pill" ? fg : back;
     $2("ratio").textContent = ratio.toFixed(1) + ":1";
     $2("rating").textContent = ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : "Low";
     pop.querySelector("footer").style.color = ratio >= 4.5 ? "#a6dfc6" : "#f9b482";
-    $2("ratio").title = "Contrast against " + (key === "accent" ? "text" : "accent") + " on a dark surface";
+    $2("ratio").title = key === "pill" ? "Estimated rank text contrast over the panel" : "Contrast against " + (key === "accent" ? "text" : "accent") + " on a dark surface";
     if (get()[key] !== val) update2(key, val);
   }
   function swatches(id, arr) {
@@ -2068,7 +2238,12 @@ function picker({ get, update: update2, commit: commit2, defaults: defaults2, sa
     if (e.key === "Enter" && !hex.classList.contains("invalid"))
       pop.hidePopover();
   };
-  $2("clearColor").onclick = () => from(defaults2[key]);
+  $2("clearColor").onclick = () => {
+    if (key==="pill") {
+      update2(key,null);
+      from(get().pill);
+    } else from(defaults2[key]);
+  };
   $2("done").onclick = () => pop.hidePopover();
   $2("eye").onclick = async () => {
     if (window.EyeDropper) {
@@ -2093,8 +2268,8 @@ function picker({ get, update: update2, commit: commit2, defaults: defaults2, sa
         localStorage.setItem("studioSwatches", JSON.stringify(recents));
       } catch {
       }
-      commit2();
     }
+    if (initial !== value || key==="pill") commit2();
     anchor.classList.remove("open");
     anchor = null;
   }
@@ -2159,14 +2334,20 @@ var defaults = {
   bgPos: { ...center(), z: 1.04, y: 0.65 },
   avPos: center(),
   mode: "fade",
+  theme: "custom",
+  showBirthday: true,
+  showDeco: true,
+  chatRank: 8,
+  voiceRank: 23,
+  pill: null,
   accent: "#211C36",
   icon: "#C2A6FF",
   text: "#FFFFFF",
   bar: "#B699FF",
   numbers: "#FFFFFF",
-  track: "#FFFFFF2E",
-  panel: "#FFFFFF17",
-  border: "#FFFFFF33",
+  track: "#FFFFFF29",
+  panel: "#00000024",
+  border: "#FFFFFF5A",
   name: "Kagura",
   handle: "kagura",
   birthday: randomBirthday(),
@@ -2198,11 +2379,20 @@ var names = {
   accent: "Accent color",
   icon: "Icon color",
   text: "Text color",
-  bar: "XP bar color",
   numbers: "Numbers",
+  bar: "XP bar color",
   track: "XP track",
   panel: "Panel fill",
-  border: "Panel border"
+  border: "Panel border",
+  pill: "Rank pill"
+};
+function displayColors(s) {
+  return {...s, pill:s.pill || linkedPill(s.bar)};
+}
+el("linkPill").onclick = () => {
+  finish();
+  update("pill",null);
+  commit();
 };
 var copyTimers = /* @__PURE__ */ new WeakMap();
 async function copyColor(button, value) {
@@ -2242,7 +2432,7 @@ async function copyColor(button, value) {
   );
 }
 for (const [k, label] of Object.entries(names)) {
-  const section = ["numbers", "track", "panel", "border"].includes(k) ? "extra" : "colors";
+  const section = ["track", "panel", "border", "pill"].includes(k) ? "extra" : "colors";
   el(section).insertAdjacentHTML(
     "beforeend",
     `<div class="row">
@@ -2256,7 +2446,7 @@ for (const [k, label] of Object.entries(names)) {
   </div>`
   );
   const copy = el("copy-" + k);
-  copy.onclick = () => copyColor(copy, state[k]);
+  copy.onclick = () => copyColor(copy, displayColors(state)[k]);
 }
 el("copyHex").onclick = () => copyColor(el("copyHex"), el("hex").value);
 for (const [k, t] of Object.entries({
@@ -2275,6 +2465,8 @@ for (const [k, t] of Object.entries({
         <span>${svg("check")}</span>Max Level
       </label>
     </div>
+    ${k==="total"?"":`<label class="rank-row">${t} rank <span>0 or blank for Unranked</span>
+      <input data-key="${k}Rank" type="number" min="0" max="999999999" placeholder="Unranked"></label>`}
     <div class="pair">
       <label>Current XP<input type="number" min="0" max="999999999" data-key="${k}Xp"></label>
       <label>XP goal<input type="number" min="1" max="999999999" data-key="${k}Next"></label>
@@ -2296,7 +2488,19 @@ for (const b of all("[data-i]"))
 var setHint = (msg) => el("hint").innerHTML = msg ? svg(sampling ? "pipette" : "move") + msg : "";
 function refresh() {
   render(state);
-  const s = state;
+  const s = displayColors(state);
+  el("customColors").hidden = s.theme!=="custom";
+  el("themeInfo").hidden = s.theme==="custom";
+  el("themeInfo").textContent = (s.theme==="auto" ? "Auto samples the background, then the avatar. " : "") +
+    "Select Custom Colors to edit your palette.";
+  el("linkPill").disabled = !state.pill;
+  el("pillMode").textContent = state.pill?"Custom pill color":"Follows XP bar";
+  const visibleRanks = s.layout==="both"?[s.chatRank,s.voiceRank]:s.layout==="total"?[]:[s[s.layout+"Rank"]];
+  el("pillHelp").textContent = (visibleRanks.some(n=>n>3)?"":s.layout==="total"?"Overall has no rank pill. ":"Set a rank of 4 or higher in Stats to preview this color. ") +
+    "The top three and Unranked keep their own colors." +
+    (state.pill ? "" : " Leave the bot’s Rank pill field blank to follow the XP bar.");
+  el("rankInfo").textContent = s.layout==="total"?"Overall combines both paths without a rank pill.":
+    "Ranks here are for the preview. Discord uses your leaderboard positions.";
   for (const k of Object.keys(names)) {
     const b = el(k);
     b.children[0].firstElementChild.style.background = s[k];
@@ -2331,7 +2535,7 @@ function refresh() {
   for (const field of all("[data-key]")) {
     const key = field.dataset.key;
     if (field.type === "checkbox") field.checked = s[key];
-    else if (document.activeElement !== field) field.value = s[key];
+    else if (document.activeElement !== field) field.value = key.endsWith("Rank") && !s[key] ? "" : s[key];
   }
   for (const k of ["chat", "voice", "total"]) {
     const panel2 = el(k + "Panel");
@@ -2405,7 +2609,10 @@ for (const input of all("[data-key]")) {
     input.type === "number" ? clamp2(Math.floor(+input.value), +input.min, +input.max) : input.type === "checkbox" ? input.checked : input.value
   );
   input.onchange = () => {
-    if (input.type === "number") input.value = state[input.dataset.key];
+    if (input.type === "number") {
+      const key=input.dataset.key;
+      input.value=key.endsWith("Rank") && !state[key]?"":state[key];
+    }
     commit();
   };
 }
@@ -2418,7 +2625,7 @@ for (const b of all("[data-mode]"))
     }
   };
 var openPicker = picker({
-  get: () => state,
+  get: () => displayColors(state),
   update,
   commit,
   defaults,
@@ -2451,8 +2658,8 @@ el("file").onchange = async (e) => {
   if (f) await loadImage(f, picking);
 };
 async function loadImage(file, key) {
-  if (!/^image\/(png|jpeg|webp|avif)$/.test(file.type))
-    return notify("Choose a PNG, JPG, WebP or AVIF file.");
+  if (!/^image\/(png|apng|jpeg|webp|avif|gif)$/.test(file.type))
+    return notify("Choose a PNG, APNG, JPG, WebP, GIF or AVIF file.");
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -2467,10 +2674,12 @@ async function loadImage(file, key) {
       image.getContext("2d").drawImage(img, 0, 0, image.width, image.height);
     }
     finish();
-    state = { ...state, [key]: image };
+    state = { ...state, [key]: image, ...(key==="deco"?{showDeco:true}:{}) };
     if (key !== "deco") state[key + "Pos"] = center();
     commit();
     if (key !== "deco") start(key);
+    if (key === "bg" && file.size > 5*1024*1024)
+      notify("This image exceeds the bot’s 5 MB background limit. Upload the downloaded crop instead.");
   } catch {
     notify("This image could not be opened. Try another file.");
   } finally {

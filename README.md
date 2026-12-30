@@ -1,59 +1,93 @@
 <h1 align="center">Kagura Studio</h1>
 
 <p align="center">
-  Design a Discord rank card in your browser. Adjust the crop, tune the colors, and download the card exactly as you see it.
+  Design a Discord rank card in your browser. Preview your Chat and Voice ranks, customize the colors, and export a transparent PNG.
 </p>
 
 <p align="center">
-  <strong>v1.2.0</strong> &nbsp;·&nbsp; Works offline &nbsp;·&nbsp; No sign-in &nbsp;·&nbsp; Transparent PNG
+  <strong>v1.3.0 · Petal Crown</strong> &nbsp;·&nbsp; Works offline &nbsp;·&nbsp; No sign-in
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#rank-pills">Rank pills</a> &nbsp;·&nbsp;
   <a href="#colors-and-transparency">Colors</a> &nbsp;·&nbsp;
-  <a href="#downloads">Downloads</a> &nbsp;·&nbsp;
-  <a href="#github-pages">GitHub Pages</a>
+  <a href="#discord-settings">Discord settings</a> &nbsp;·&nbsp;
+  <a href="#downloads">Downloads</a>
 </p>
 
 ---
 
 ## Quick start
 
-Open `index.html` in a modern browser. If you downloaded the standalone edition, open `Kagura-Studio.html` instead. Both editions include the font, icons, and editor in one file.
+Open `index.html` or the standalone `Kagura-Studio-Rank-Pills.html` in a modern browser. Each file includes the editor, font, and icons.
 
-1. **Design** · Choose **Change image** or drop a background onto the preview. Select **Position image**, zoom in, and drag until the crop looks right. Choose **Set position**.
-2. **Profile** · Upload an avatar, adjust its crop, and optionally add a transparent frame. Replace **Kagura** and **@kagura** with your own details. Clear the birthday field to hide it.
-3. **Stats** · Choose **Chat and voice**, **Chat only**, **Voice only**, or **Overall**. Enter your activity, level, current XP, and XP goal.
+1. **Design** · Drop a background onto the preview or choose **Change image**. Use **Position image** to zoom and drag, then select **Set position**. Choose a card theme and blend mode.
+2. **Profile** · Upload an avatar and enter your display name, username, and birthday. Use **Show birthday** and **Show avatar decoration** to hide either detail without removing it.
+3. **Stats** · Choose **Chat and voice**, **Chat only**, **Voice only**, or **Overall**. Enter your activity, level, current XP, and XP goal. Chat and Voice each have their own rank field.
 4. **Download PNG** · Save the finished card at full resolution, regardless of preview zoom.
 
 > [!IMPORTANT]
-> Your images and card edits stay in the current tab. Download your work before refreshing or closing it. The browser may remember recent colors. The sample birthday changes on each page load.
+> Download your work before closing or refreshing the tab. Your images and edits stay in the current tab. Your browser may remember recent colors. The sample birthday changes on each page load.
+
+## Rank pills
+
+A rank pill shows your leaderboard position beside **Chat Level** or **Voice Level**. The number at the right of each panel is your level. **Overall** shows a single combined panel without a rank pill.
+
+| Rank entered in Stats | Appearance |
+| --- | --- |
+| Blank or `0` | Gray **Unranked** pill |
+| `1`, `2`, or `3` | Gold, silver, or bronze, respectively |
+| `4` or greater | Follows the XP bar color by default, or uses your custom pill color |
+
+To try a custom color, set **Chat rank** to `8` and **Voice rank** to `1`. Choose **Design → Card theme → Custom Colors**, then open **More colors → Rank pill**. The Chat pill changes while the Voice pill stays gold. Select **Use XP bar** to link the pill color back to the bar.
 
 ## Colors and transparency
 
-Select a swatch to open the color picker. Adjust hue, brightness, saturation, and opacity, or paste a hex code. The **copy icon** beside each color copies the code with its transparency intact.
+Choose **Auto** to sample the background, falling back to the avatar. For a preset palette, choose **Deep Purple**, **Midnight**, **Sakura**, or **Paper**. Choose **Custom Colors** to edit individual swatches.
 
-| Setting | What it changes | Where it works |
-| --- | --- | --- |
-| Accent color | The base behind the image or the tint over it | Editor, PNG, and bot |
-| Icon color | Card icons | Editor, PNG, and bot |
-| Text color | Text and labels | Editor, PNG, and bot |
-| XP bar color | The filled part of each progress bar | Editor, PNG, and bot |
-| More colors | Numbers, XP track, panel fill, and panel border | Editor and PNG only |
+| Custom Colors | What it changes |
+| --- | --- |
+| Accent color | The background gradient and overlay tint |
+| Icon color | The birthday, chat, and microphone icons |
+| Text color | Username, birthday, panel headings, and labels. The display name adapts to the background. |
+| Numbers | Levels, activity values, and XP values |
+| XP bar color | The filled part of each progress bar |
 
-Kagura Studio runs independently of Discord. To use a supported color in the bot, copy its code and paste it into the corresponding custom color field. Profile details, stats, and colors do not sync automatically.
+Expand **More colors** for four additional card settings.
+
+| More colors | What it changes |
+| --- | --- |
+| XP track | The track behind each XP bar |
+| Panel fill | The background inside the stats panels |
+| Panel border | The outline around each panel |
+| Rank pill | The pill background for ranks starting at #4, shared by Chat and Voice |
+
+Select a swatch to adjust hue, saturation, brightness, and opacity. You can also paste a six-digit or eight-digit hex code. The **copy icon** beside a color preserves its opacity.
 
 ### Fade or Overlay?
 
-**Fade** keeps the image visible at the top and gradually replaces it with the accent color. **Overlay** keeps the image underneath a tint that gets stronger toward the bottom. Switching modes preserves your crop.
+**Fade** gradually reveals the background gradient beneath the image. **Overlay** applies a tint that gets stronger toward the bottom. Switching modes preserves your crop.
 
-| Accent code | Result at the bottom of the fade |
+| Accent code | Opacity at the bottom in Fade mode |
 | --- | --- |
 | `#FFFFFF00` | Fully transparent |
-| `#FFFFFF80` | White at about 50% opacity |
-| `#FFFFFF` | Solid white |
+| `#FFFFFF80` | About 50% opaque |
+| `#FFFFFF` | Fully opaque |
 
-Use the **checkerboard** button to inspect transparent areas against different surfaces. The preview surface never appears in the saved PNG.
+Use the **checkerboard** button to inspect transparency against different surfaces. The preview surface never appears in the saved PNG.
+
+## Discord settings
+
+Studio runs independently of Discord. The bot uses your actual leaderboard positions and activity. Changing the preview does not update your Discord profile.
+
+1. Run `/rankcard set` and select **Custom Colors**.
+2. Open **Edit Custom Colors** and paste the codes for Accent, Icon, Text, Numbers, and XP Bar.
+3. Open **Edit Panel & Track Colors** and paste the codes for XP Track, Panel Fill, Panel Border, and Rank Pill. Leave **Rank Pill** blank to follow the XP bar.
+4. Choose your blend mode and visibility settings, then select **Confirm & Save**. Run `/rank` to check the result.
+
+> [!NOTE]
+> If the bot has no **Rank Pill** field, it still uses the XP bar color. Saving an independent pill color requires the updated `rank_card.py`.
 
 ## Downloads
 
@@ -64,11 +98,11 @@ Use the **checkerboard** button to inspect transparent areas against different s
 | **Profile → Download crop** | 250 × 250 | Square avatar before the circular mask and frame |
 
 > [!TIP]
-> To reuse a crop, upload the exported PNG into the same slot and leave image zoom at **100%**. This preserves the framing without applying the crop twice.
+> Use `/rankcard bg` to upload your background crop to the bot. To reuse a crop in Studio, upload the exported PNG into the same slot and leave image zoom at **100%**. This preserves the framing without applying the crop twice.
 
 ## Editing tips
 
-- **Image formats** · Use PNG, JPEG, WebP, or AVIF. PNG works well for transparent avatar frames.
+- **Image formats** · Use PNG, APNG, JPEG, WebP, AVIF, or GIF. Animated images use the first frame. The exported PNG is static.
 - **Positioning** · If a direction is unavailable, zoom the image above 100% to make room to move it. The zoom controls above the preview only change your view.
 - **Max Level** · Fill the XP bar and hide the XP inputs. Uncheck it to restore the previous values. Overall stats are entered separately.
 - **Color sampling** · Use the eyedropper to sample a color. If the browser lacks a system eyedropper, pick a pixel on the card.
@@ -78,17 +112,6 @@ Use the **checkerboard** button to inspect transparent areas against different s
 | Undo | <kbd>Ctrl</kbd> + <kbd>Z</kbd> | <kbd>⌘</kbd> + <kbd>Z</kbd> |
 | Redo | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> |
 | Cancel positioning | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
-
-## GitHub Pages
-
-The standalone editor is a static website. It needs no build step, backend, database, or bot token.
-
-1. Place `index.html` and `Readme.md` at the root of the repository. If you have `Kagura-Studio.html`, rename it to `index.html` first.
-2. Open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select the branch containing the files, choose **/(root)**, and click **Save**.
-4. After deployment, open the site URL shown in **Settings → Pages**.
-
-[GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Third-party credits
 
